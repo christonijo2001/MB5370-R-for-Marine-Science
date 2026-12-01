@@ -1,0 +1,70 @@
+---
+title: "Workshop 2 – Advanced Data Wrangling"
+author: "Christo Potteparambil Nijo"
+format:
+  html:
+    embed-resources: true
+    toc: true
+editor: visual
+---
+
+## Workshop 2: Advanced Data Wrangling
+
+```{r}
+#| label: setup
+#| include: false
+
+library(tidyverse)
+
+master_complete <- readRDS(
+  "../outputs/workshop2/estuary_master_dataset.rds"
+)
+
+fish_stats_final <- readRDS(
+  "../outputs/workshop2/fish_statistical_summary.rds"
+)
+```
+
+## Dataset Overview
+
+```{r}
+#| label: dataset-overview
+
+glimpse(master_complete)
+```
+## Statistical Summary
+
+The statistical summary presents fish catch and salinity measurements across the four estuary zones. Mean values, standard deviations and standard errors are provided for each species and zone.
+
+```{r}
+#| label: statistical-summary
+#| echo: false
+
+knitr::kable(
+  fish_stats_final,
+  digits = 3,
+  caption = "Statistical summary of fish catch and salinity across the Ross River Estuary."
+)
+```
+## Fish Abundance Along the Estuary Salinity Gradient
+
+```{r}
+#| label: fig-fish-abundance
+#| echo: false
+#| fig-cap: "Mean daily fish catch across the Ross River Estuary salinity gradient. Horizontal and vertical error bars represent standard errors of salinity and fish catch, respectively."
+#| out-width: "100%"
+
+knitr::include_graphics(
+  here::here("outputs/workshop2/fish_abundance_plot.png")
+)
+```
+
+## Scientific Interpretation
+
+The results demonstrate different patterns of fish abundance along the salinity gradient of the Ross River Estuary. *Lates calcarifer* exhibited the highest mean daily catch in the upstream zone (4.80 individuals), gradually decreasing towards the marine zone (1.57 individuals). In contrast, *Platycephalus* spp. showed the highest mean daily catch in the marine zone (5.67 individuals), suggesting an association with higher-salinity environments.
+
+*Acanthopagrus* spp. maintained relatively stable abundance across all four estuary zones, while *Lutjanus argentimaculatus* showed a similar pattern, with a slight reduction in the marine zone.
+
+The horizontal and vertical error bars represent the standard error of mean salinity and mean daily fish catch, respectively, indicating the precision of the estimated means. Including zero-catch observations provides a more representative estimate of daily fish abundance by accounting for sampling days when no individuals were recorded.
+
+Overall, the results suggest that fish taxa exhibit different distribution patterns along the estuarine salinity gradient. However, further statistical analysis is required to determine whether these differences are statistically significant and whether salinity directly influences fish abundance.
