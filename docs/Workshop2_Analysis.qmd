@@ -15,6 +15,7 @@ editor: visual
 #| include: false
 
 library(tidyverse)
+library(palmerpenguins)
 
 master_complete <- readRDS(
   "../outputs/workshop2/estuary_master_dataset.rds"
@@ -24,6 +25,128 @@ fish_stats_final <- readRDS(
   "../outputs/workshop2/fish_statistical_summary.rds"
 )
 ```
+## Pivoting Data: Palmer Penguins
+
+### Lengthening Data with pivot_longer()
+
+The Palmer Penguins dataset was reshaped into a long format to visualise the distributions of four morphometric measurements across penguin species.
+
+```{r}
+#| label: penguins-morphometrics
+#| fig-width: 9
+#| fig-height: 6
+
+# Create a long version of the penguins dataset
+
+penguins_long <- penguins |>
+  pivot_longer(
+    cols = c(bill_length_mm, bill_depth_mm, flipper_length_mm, body_mass_g),
+    names_to = "measurement_type",
+    values_to = "value"
+  )
+
+# Visualise morphometric distributions
+
+penguins_long |>
+  drop_na(value) |>
+  ggplot(aes(x = value, fill = species)) +
+  geom_histogram(bins = 30, alpha = 0.7, colour = "black") +
+  facet_wrap(~ measurement_type, scales = "free_x") +
+  theme_minimal() +
+  labs(
+    title = "Morphometric distributions across penguin species",
+    x = "Measurement value",
+    y = "Frequency"
+  )
+```
+### Widening Data with pivot_wider()
+
+The mean body mass of penguins was calculated for each species and island. The summary was then transformed into a wide format to facilitate comparisons between islands.
+
+```{r}
+#| label: penguin-mean-mass
+
+# Calculate mean body mass by species and island.
+
+mass_summary <- penguins |>
+  drop_na(body_mass_g) |>
+  group_by(species, island) |>
+  summarise(mean_mass = mean(body_mass_g))
+
+head(mass_summary)
+```
+
+```{r}
+#| label: penguin-mass-matrix
+
+# Reshape the body mass summary into wide format.
+
+mass_matrix <- mass_summary |>
+  pivot_wider(
+    names_from = island,
+    values_from = mean_mass
+  )
+
+mass_matrix
+```
+## Practical Exercise: Penguins, Pivots, and Joining Data
+
+### Cleaning the Messy Metadata
+
+The island metadata was cleaned by removing unnecessary whitespace,
+standardising capitalisation and converting station installation
+dates into Date objects. These operations ensure consistent
+joining keys between datasets.
+
+```{r}
+#| label: penguin-metadata-cleaning
+island_metadata <- tibble(
+  island_name = c(" biscoe", "Dream ", "Torgersen"),
+  station_install = c("15/01/2003", "22-03-2004", "05/11/2001"),
+  latitude = c(-64.81, -64.73, -64.76)
+)
+print(island_metadata)
+clean_metadata <- island_metadata |>
+  mutate(
+    island_name = str_trim(island_name),
+    island_name = str_to_title(island_name),
+    station_install = dmy(station_install)
+  )
+print(clean_metadata)
+```
+### The Relational Join
+
+```{r}
+#| label: penguin-relational-join
+
+penguins_spatial <- penguins |>
+  left_join(
+    clean_metadata,
+    by = join_by(island == island_name)
+  )
+
+head(penguins_spatial)
+```
+
+### The Wide Summary Matrix
+
+```{r}
+#| label: penguin-maximum-mass
+#| message: false
+
+max_mass_summary <- penguins_spatial |>
+  drop_na(body_mass_g) |>
+  group_by(species, island) |>
+  summarise(max_mass = max(body_mass_g))
+
+max_mass_matrix <- max_mass_summary |>
+  pivot_wider(
+    names_from = island,
+    values_from = max_mass
+  )
+
+print(max_mass_matrix)
+```
 
 ## Dataset Overview
 
@@ -32,6 +155,7 @@ fish_stats_final <- readRDS(
 
 glimpse(master_complete)
 ```
+
 ## Statistical Summary
 
 The statistical summary presents fish catch and salinity measurements across the four estuary zones. Mean values, standard deviations and standard errors are provided for each species and zone.
