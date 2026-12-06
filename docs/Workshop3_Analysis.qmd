@@ -1,0 +1,515 @@
+---
+title: "Workshop 3 – Plot Deconstruction and Reconstruction"
+author: "Christo Potteparambil Nijo"
+format:
+  html:
+    embed-resources: true
+    toc: true
+editor: visual
+---
+
+## Introduction
+
+This workshop focuses on the deconstruction, reconstruction and improvement of a published scientific visualisation using R and the tidyverse framework.
+
+The selected figure presents global fisheries and aquaculture production of aquatic animals from 1950 to 2022, based on data from the Food and Agriculture Organization (FAO).
+
+The analysis involves data cleaning, relational joins, species classification, annual production aggregation and scientific visualisation. The original stacked area chart is reconstructed, followed by the development of an alternative visualisation to improve comparisons between production categories.
+
+## Workshop Objectives
+
+-   Understand the graphical components of published scientific figures.
+-   Apply data wrangling techniques to large fisheries datasets.
+-   Integrate taxonomic and geographical classification tables.
+-   Reconstruct a published scientific visualisation using ggplot2.
+-   Develop an alternative visualisation to improve scientific communication.
+-   Maintain a reproducible analytical workflow using R, Quarto and GitHub.
+
+```{r}
+#| label: setup
+#| include: false
+
+library(tidyverse)
+library(here)
+
+# Import the processed annual production dataset.
+
+annual_production <- readRDS(
+  here("outputs/workshop3/annual_production.rds")
+)
+```
+
+## Dataset Overview
+
+The FAO global production dataset contains fisheries and aquaculture production records covering multiple countries, species, geographical areas and production methods.
+
+The original dataset contained 1,159,616 observations and eight variables, covering the period from 1950 to 2024.
+
+Following data cleaning, classification and aggregation, the final dataset contains 292 observations representing four production categories across 73 years, from 1950 to 2022.
+
+```{r}
+#| label: dataset-structure
+
+glimpse(annual_production)
+```
+
+```{r}
+#| label: dataset-preview
+
+head(annual_production)
+```
+## Data Cleaning and Wrangling
+
+The raw FAO production dataset was filtered to match the
+temporal coverage of the original published figure.
+Only production records measured in tonnes of live weight
+were retained to maintain consistency in measurement units.
+
+```{r}
+#| label: data-filtering
+#| eval: false
+
+production_filtered <- production_raw |>
+  filter(
+    PERIOD >= 1950,
+    PERIOD <= 2022,
+    MEASURE == "Q_tlw"
+  )
+```
+
+This filtering step ensured that the analysis was restricted
+to comparable production quantities between 1950 and 2022.
+
+## Relational Joins and Data Classification
+
+Species and geographical classification tables were joined
+with the filtered production dataset using common
+identification codes.
+
+```{r}
+#| label: relational-joins
+#| eval: false
+
+production_taxonomic <- production_filtered |>
+  left_join(
+    species_lookup,
+    by = join_by(SPECIES.ALPHA_3_CODE == `3A_Code`),
+    relationship = "many-to-one"
+  )
+
+production_master <- production_taxonomic |>
+  left_join(
+    area_lookup,
+    by = join_by(AREA.CODE == Code),
+    relationship = "many-to-one"
+  )
+```
+
+The many-to-one relationship argument was used to prevent
+unexpected duplication of production records during the
+joining process.
+
+Validation checks confirmed that the joins preserved the
+original number of filtered production records and did not
+introduce missing species or geographical classifications.
+
+### Species Filtering
+
+The dataset was restricted to aquatic animals to match
+the taxonomic scope of the original published FAO figure.
+
+```{r}
+#| label: species-filtering
+#| eval: false
+
+production_animals <- production_master |>
+  filter(
+    str_starts(Yearbook_Group_En, "Aquatic animals")
+  )
+```
+
+This step excluded aquatic plants and other production
+groups outside the selected yearbook classification.
+
+## Annual Production Aggregation
+
+Production quantities were grouped by year and production
+category to calculate annual global production totals.
+
+```{r}
+#| label: annual-aggregation
+#| eval: false
+
+annual_production <- production_classified |>
+  group_by(PERIOD, production_category) |>
+  summarise(
+    production_tonnes = sum(VALUE, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  mutate(
+    production_million_tonnes = production_tonnes / 1000000
+  ) |>
+  arrange(PERIOD, production_category)
+```
+
+Production quantities were converted from tonnes to million
+tonnes to improve graphical readability.
+
+The final dataset contained 292 observations representing
+four production categories across 73 years, with no
+missing values.
+
+## Original Published Figure and Figure Deconstruction
+
+The selected FAO figure illustrates global fisheries and aquaculture
+production of aquatic animals between 1950 and 2022 using a stacked
+area chart.
+```{r}
+#| label: fig-original-fao
+#| echo: false
+#| fig-cap: "Original FAO stacked area chart showing world fisheries and aquaculture production of aquatic animals from 1950 to 2022. Source: Food and Agriculture Organization of the United Nations (FAO)."
+#| out-width: "100%"
+
+knitr::include_graphics(
+  "../data/workshop3/original_fisheries_plot.png"
+)
+```
+The figure presents four production categories:
+
+- Capture fisheries – marine areas
+- Capture fisheries – inland waters
+- Aquaculture – marine areas
+- Aquaculture – inland waters
+
+### Graphical Components
+
+| Component | Description |
+|---|---|
+| Plot type | Stacked area chart |
+| X-axis | Year (1950–2022) |
+| Y-axis | Production in million tonnes |
+| Geometry | Area |
+| Fill aesthetic | Production category |
+| Position adjustment | Stacked |
+| Colour scale | Four distinct colours representing production categories |
+| Legend | Identifies the four production categories |
+| Data source | FAO FishStat global production data |
+
+### Strengths of the Original Figure
+
+The stacked area chart effectively communicates changes in total
+global aquatic animal production over time. It also illustrates
+the contribution of capture fisheries and aquaculture across
+marine and inland environments.
+
+### Limitations of the Original Figure
+
+**Limitation 1 – Lack of a common baseline**
+
+Although the stacked area chart effectively represents total
+production, comparing individual production categories is
+challenging because the upper categories do not share a
+common baseline. This makes direct comparisons of production
+quantities between categories more difficult.
+
+**Limitation 2 – Limited visibility of smaller production categories**
+
+The smaller production categories occupy relatively narrow
+bands within the stacked area chart. Consequently, subtle
+temporal changes and fluctuations in these categories are
+less visually apparent, particularly when compared with
+the dominant marine capture fisheries category.
+
+An alternative line chart addresses these limitations by
+displaying each production category independently on a
+common vertical scale, making individual trends and
+changes in production more apparent.
+
+## Reconstruction of the Original FAO Figure
+The stacked area geometry was used to represent total
+production and the contribution of each production category.
+
+The following excerpt shows the main graphical components
+of the reconstruction.
+
+```{r}
+#| label: reconstruction-code
+#| eval: false
+
+ggplot(
+  annual_production,
+  aes(
+    x = PERIOD,
+    y = production_million_tonnes,
+    fill = production_category
+  )
+) +
+  geom_area(
+    position = position_stack(reverse = TRUE),
+    colour = NA
+  ) +
+  scale_fill_manual(
+    values = fao_colours
+  )
+```
+
+The stacking order and customised colour palette were
+selected to approximate the visual structure of the
+original FAO figure.
+
+### Key Reconstruction Code
+
+The original FAO stacked area chart was reconstructed using the processed global fisheries and aquaculture production dataset. Annual production quantities were aggregated into four categories based on production method and water environment and converted from tonnes to million tonnes.
+
+The reconstruction retained the original stacked area geometry, category order and an approximate colour palette to reproduce the visual structure of the published figure.
+
+```{r}
+#| label: fig-reconstructed-fao
+#| echo: false
+#| fig-cap: "Reconstructed FAO stacked area chart showing global fisheries and aquaculture production of aquatic animals from 1950 to 2022."
+#| out-width: "100%"
+
+knitr::include_graphics(
+  "../outputs/workshop3/original_reconstructed_plot.png"
+)
+```
+
+The reconstructed figure illustrates the substantial increase in global aquatic animal production between 1950 and 2022. Marine capture fisheries dominated production throughout much of the period, while aquaculture experienced considerable growth, particularly from the 1990s onwards.
+
+The reconstruction demonstrates how data aggregation, categorical ordering, graphical geometry, colour selection and theme customisation can be combined to reproduce a published scientific visualisation using ggplot2.
+
+
+## Improved Scientific Visualisation
+A line geometry was selected to display the four production
+categories independently and improve direct comparisons
+between their temporal trends.
+
+The following excerpt shows the principal graphical
+components of the improved visualisation.
+
+```{r}
+#| label: improved-visualisation-code
+#| eval: false
+
+ggplot(
+  annual_production,
+  aes(
+    x = PERIOD,
+    y = production_million_tonnes,
+    colour = production_category
+  )
+) +
+  geom_line(linewidth = 1.1) +
+  scale_colour_manual(
+    values = c(
+      "Capture fisheries - marine areas" = "#0072B2",
+      "Capture fisheries - inland waters" = "#56B4E9",
+      "Aquaculture - marine areas" = "#D55E00",
+      "Aquaculture - inland waters" = "#009E73"
+    )
+  )
+```
+
+The use of independent lines and a distinct colour palette
+improves the visibility of individual production trends.
+
+### Key Visualisation Code
+
+An alternative scientific visualisation was developed using a multi-line
+chart to improve comparisons between the four fisheries and aquaculture
+production categories.
+
+Unlike the stacked area chart, the line chart displays each production
+category independently on a common vertical scale. This allows changes
+in production magnitude, growth rates and long-term trends to be
+identified more easily.
+
+```{r}
+#| label: fig-improved-visualisation
+#| echo: false
+#| fig-cap: "Improved scientific visualisation showing global fisheries and aquaculture production trends by production method and water environment from 1950 to 2022."
+#| out-width: "100%"
+
+knitr::include_graphics(
+  "../outputs/workshop3/improved_plot.png"
+)
+```
+
+### Visualisation Improvements
+
+The alternative figure incorporates several improvements to scientific
+communication:
+
+- Independent lines for each production category.
+- A common vertical scale for direct comparisons.
+- A colour palette designed to improve visual distinction.
+- Clear axis labels and measurement units.
+- Reduced unnecessary gridlines and visual clutter.
+- A descriptive title, subtitle and data source.
+
+The improved visualisation provides a clearer representation of the
+rapid expansion of aquaculture production and the relative stabilisation
+of marine capture fisheries in recent decades.
+
+However, unlike the stacked area chart, the line chart does not directly
+communicate cumulative global production. Therefore, both visualisations
+provide complementary perspectives on global fisheries and aquaculture
+production.
+
+## Comparative Evaluation
+
+The reconstructed stacked area chart and the improved line chart
+provide complementary perspectives on global fisheries and
+aquaculture production.
+
+| Evaluation criterion | Reconstructed stacked area chart | Improved line chart |
+|---|---|---|
+| Total global production | Clearly represented | Not directly represented |
+| Individual category comparison | More difficult | Easier |
+| Common baseline | Only the bottom category | All four categories |
+| Long-term trends | Clearly represented | Clearly represented |
+| Changes in growth rates | Less apparent | More apparent |
+| Relative contribution | Visually represented through stacking | Requires additional interpretation |
+| Colour distinction | Similar to the original FAO figure | Designed to improve category distinction |
+
+The stacked area chart is particularly useful for communicating
+overall production and the contribution of individual production
+categories to the global total.
+
+In contrast, the improved line chart allows individual production
+categories to be compared more directly. The common baseline makes
+differences in production magnitude and temporal trends easier
+to identify.
+
+The most appropriate visualisation therefore depends on the
+scientific question and the intended audience.
+
+## Scientific Interpretation
+
+The reconstructed and improved visualisations reveal substantial
+changes in global fisheries and aquaculture production between
+1950 and 2022.
+
+### Marine Capture Fisheries
+
+Marine capture fisheries experienced substantial growth during
+the second half of the twentieth century, followed by relative
+stabilisation from the late 1980s onwards.
+
+### Inland Capture Fisheries
+
+Inland capture fisheries demonstrated a comparatively gradual
+increase in production throughout the study period.
+
+### Marine Aquaculture
+
+Marine aquaculture production increased substantially, particularly
+from the 1990s onwards, contributing to the overall expansion
+of global aquatic animal production.
+
+### Inland Aquaculture
+
+Inland aquaculture demonstrated rapid long-term growth and became
+a major contributor to global aquatic animal production.
+
+### Implications for Fisheries Science
+
+The contrasting production trends highlight the increasing
+importance of aquaculture in global aquatic food production.
+
+These patterns have implications for fisheries management,
+food security, sustainable aquaculture development and the
+management of aquatic ecosystems.
+
+However, production data alone cannot establish the causes of
+these trends or determine the environmental sustainability
+of individual production methods.
+
+### Data Limitations
+
+The reconstruction uses a more recent FAO dataset covering
+1950–2024, which was filtered to match the original figure's
+1950–2022 study period.
+
+Historical data revisions and differences in production
+classification may result in discrepancies between the original
+published figure and the reconstructed visualisation.
+
+## Critical Reflection
+
+### Technical Skills Developed
+
+This workshop strengthened my understanding of data wrangling,
+relational joins, categorical classification and scientific
+visualisation using R and the tidyverse framework.
+
+Working with a dataset containing more than one million
+observations provided practical experience in managing
+large-scale fisheries datasets.
+
+### Challenges and Problem-Solving
+
+One of the main challenges was integrating production records
+with separate taxonomic and geographical classification tables.
+
+Maintaining consistent identification codes and validating
+relational joins were important for preventing data loss
+and duplication.
+
+Another challenge was reproducing the graphical structure
+of the original FAO figure, particularly the stacking order,
+colour palette and axis formatting.
+
+### Scientific Visualisation and Communication
+
+This workshop demonstrated that different graphical approaches
+can communicate different aspects of the same dataset.
+
+Although stacked area charts are effective for presenting
+total production and category contributions, line charts
+provide a clearer representation of individual production trends.
+
+The choice of visualisation should therefore be guided by
+the scientific question and the intended audience rather
+than visual appearance alone.
+
+### Reproducibility and Data Quality
+
+The use of structured R scripts, systematic validation checks,
+processed datasets and Quarto documentation contributed to
+a reproducible analytical workflow.
+
+Restarting the R session and executing the complete script
+successfully confirmed that the analytical outputs could
+be regenerated independently of the previous R environment.
+
+### Application to Fisheries Science
+
+As a marine biology student specialising in fisheries science,
+the skills developed in this workshop are particularly relevant
+to analysing fisheries production, aquaculture development
+and long-term changes in aquatic resource utilisation.
+
+These techniques can be applied to future fisheries research,
+resource management and evidence-based decision-making.
+
+## References
+
+Food and Agriculture Organization of the United Nations. (2024).
+*The State of World Fisheries and Aquaculture 2024:
+Blue Transformation in action*.
+https://doi.org/10.4060/cd0683en
+
+Food and Agriculture Organization of the United Nations. (n.d.).
+*FishStat: Global fisheries and aquaculture production statistics*.
+https://www.fao.org/fishery/en/statistics
+
+Wickham, H. (2016).
+*ggplot2: Elegant graphics for data analysis*.
+Springer.
+https://doi.org/10.1007/978-3-319-24277-4
+
+Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (2023).
+*R for data science* (2nd ed.).
+O'Reilly Media.
+https://r4ds.hadley.nz/
