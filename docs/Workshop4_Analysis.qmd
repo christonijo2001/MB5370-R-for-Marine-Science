@@ -1,0 +1,593 @@
+---
+title: "Workshop 4 – Spatial Data in R"
+author: "Christo Potteparambil Nijo"
+subtitle: "MB5370 – Techniques in Marine Science 1"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    theme: cosmo
+editor: source
+---
+
+# Introduction
+
+Spatial data analysis is an important component of marine science,
+allowing researchers to investigate the geographical distribution
+of marine organisms and their relationships with environmental
+conditions.
+
+This workshop explored spatial data handling, coordinate reference
+systems, cartography and thematic mapping using R. The case study
+focused on the spatial distribution of copepod species richness
+across Australian waters and the Southern Ocean.
+
+Copepods are important components of marine plankton communities
+and play a significant role in marine food webs. Understanding
+their spatial distribution can provide insights into marine
+biodiversity and ecological processes.
+
+The analysis explored whether copepod species richness varied
+with latitude, providing a preliminary investigation of the
+hypothesis that species richness is higher in warmer waters.
+Spatial visualisation techniques were used to communicate
+geographical patterns in species richness.
+
+# Learning Objectives
+
+The main objectives of this workshop were to:
+
+- Import and explore marine ecological datasets in R.
+- Examine geographical sampling coordinates and species richness.
+- Convert tabular data into simple spatial features.
+- Understand coordinate reference systems and WGS84.
+- Visualise spatial data using cartographic techniques.
+- Create thematic maps using the tmap package.
+- Import and integrate multiple spatial polygon layers.
+- Customise colour palettes and map legends.
+- Export high-resolution maps for scientific communication.
+
+# Data Sources
+
+The analysis used a modified Australian Continuous Plankton
+Recorder (AusCPR) dataset supplied through the workshop materials.
+
+The raw copepod dataset contained 5,313 sampling observations
+and 11 variables, including geographical coordinates, sampling
+information and raw copepod species richness.
+
+## Datasets Used
+
+| Dataset | Description |
+|---|---|
+| copepods_raw.csv | Raw copepod species richness and sampling information |
+| Aussie.shp | Australian land and administrative boundaries |
+| aus_shelf.shp | Australian continental shelf spatial polygons |
+
+## Key Variables
+
+| Variable | Description |
+|---|---|
+| longitude | Longitude of the sampling location |
+| latitude | Latitude of the sampling location |
+| richness_raw | Raw copepod species richness |
+| silk_id | Continuous Plankton Recorder silk identifier |
+| segment_no | Sampling segment identifier |
+| sample_time_utc | Sampling date and time |
+| project | Associated sampling project |
+| route | Sampling route |
+| vessel | Sampling vessel |
+| region | Geographical sampling region |
+
+## R Packages
+
+The following R packages were loaded during the workshop:
+
+| Package | Purpose |
+|---|---|
+| tidyverse | Data manipulation and exploratory visualisation |
+| sf | Handling vector spatial data and simple features |
+| terra | Tools for raster spatial data analysis |
+| tmap | Thematic mapping and cartographic visualisation |
+```{r}
+#| label: load-packages
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(sf)
+library(terra)
+library(tmap)
+```
+
+# Data Exploration
+
+Before conducting spatial analysis, the copepod dataset was explored to understand its structure, dimensions, variables and geographical information. This initial exploration is important for identifying potential data quality issues and ensuring that the dataset is suitable for spatial visualisation.
+
+## Dataset Structure
+
+```{r}
+#| eval: false
+
+# Examine the structure of the dataset
+str(dat)
+
+# Inspect the first observations
+head(dat)
+
+# Examine dataset dimensions
+dim(dat)
+
+# Identify variable names
+names(dat)
+```
+
+The original dataset contains 5,313 observations and 11 variables, including geographical coordinates, sampling times, vessel information, sampling routes and copepod species richness.
+
+## Dataset Summary
+
+| Dataset characteristic | Description |
+|---|---|
+| Number of observations | 5,313 |
+| Number of variables | 11 |
+| Spatial coordinates | Latitude and longitude |
+| Biological response variable | Species richness (richness_raw) |
+| Data type | Marine ecological sampling observations |
+| Geographical coverage | Australian waters and the Southern Ocean |
+| Data source | Modified AusCPR dataset |
+
+## Scientific Relevance
+
+The geographical coordinates allow individual sampling observations to be represented spatially, while the species richness variable provides information about copepod diversity at each sampling location.
+
+Exploring these variables provides a foundation for investigating geographical patterns in marine biodiversity and understanding how copepod species richness varies across different marine regions.
+
+However, the sampling locations follow vessel routes rather than a uniformly distributed sampling grid. This should be considered when interpreting geographical patterns because differences in sampling coverage may influence the apparent distribution of species richness.
+
+# Coordinate Reference Systems (CRS)
+
+## Understanding Coordinate Reference Systems
+
+A Coordinate Reference System (CRS) defines how geographical locations are represented on the Earth's surface. Selecting an appropriate CRS is essential for accurate spatial visualisation, geographical positioning and integration of multiple spatial datasets.
+
+In this workshop, the World Geodetic System 1984 (WGS 84), identified by EPSG:4326, was used to represent copepod sampling locations using geographical latitude and longitude coordinates.
+
+## Examining the Coordinate Reference System
+
+```{r}
+#| eval: false
+
+st_crs(sdat)
+```
+
+The spatial dataset was confirmed to use WGS 84 (EPSG:4326), a globally recognised geographical coordinate reference system.
+
+## Examining Spatial Geometry
+
+```{r}
+#| eval: false
+
+st_geometry_type(sdat, by_geometry = FALSE)
+
+dim(sdat)
+```
+
+The spatial dataset contains 5,313 observations represented as POINT geometries. Each point represents the geographical location of an individual copepod sampling observation.
+
+| Spatial characteristic | Result |
+|---|---|
+| Coordinate reference system | WGS 84 |
+| EPSG code | 4326 |
+| Geometry type | POINT |
+| Number of spatial observations | 5,313 |
+| Number of columns | 10 |
+| Coordinate units | Degrees |
+| Spatial data format | Simple Features (sf) |
+
+The conversion from tabular data to spatial features retained all 5,313 sampling observations. The original latitude and longitude columns were incorporated into a single spatial geometry column, reducing the total number of columns from 11 to 10.
+
+## Scientific Importance of CRS
+
+Using an appropriate coordinate reference system enables marine ecological observations to be accurately positioned and integrated with geographical boundaries, continental shelf polygons and environmental datasets.
+
+WGS 84 is suitable for visualising sampling locations across Australian waters and the Southern Ocean because it provides a consistent global geographical reference system.
+
+However, geographical coordinates are expressed in degrees rather than metres. For certain distance-based or area-based analyses, an appropriate projected coordinate reference system may be required.
+
+Understanding coordinate reference systems is therefore essential for reliable spatial analysis, marine biodiversity mapping and environmental research.
+
+# Spatial Data Conversion
+
+## Simple Features Representation
+
+Spatial data conversion allows geographical coordinates to be represented as spatial geometries rather than ordinary numerical variables. In this workshop, copepod sampling observations were represented as a simple features (sf) object, enabling geographical visualisation and spatial analysis in R.
+
+Each sampling observation is represented by a POINT geometry corresponding to its geographical sampling location.
+
+## Inspecting the Spatial Feature Collection
+
+```{r}
+#| eval: false
+
+# Inspect the spatial simple features collection
+sdat
+```
+
+## Spatial Dataset Characteristics
+
+| Spatial characteristic | Description |
+|---|---|
+| Spatial object | sdat |
+| Number of observations | 5,313 |
+| Number of columns | 10 |
+| Geometry type | POINT |
+| Coordinate reference system | WGS 84 |
+| EPSG identifier | 4326 |
+| Spatial data format | Simple Features (sf) |
+
+## Scientific Significance
+
+Representing copepod sampling observations as spatial point features enables biological information to be integrated with geographical datasets, including Australian land boundaries and continental shelf polygons.
+
+This conversion provides a foundation for thematic mapping, spatial comparisons and future investigations of relationships between marine biodiversity and environmental conditions.
+
+The number of observations remained unchanged following spatial conversion, demonstrating that all 5,313 sampling records were retained in the spatial dataset.
+
+# Spatial Visualisation and Cartography
+
+Spatial visualisation provides an effective approach to exploring geographical patterns in marine ecological datasets. Following the conversion of the copepod dataset into a simple features object, basic cartographic techniques were applied to examine the spatial distribution of species richness and other sampling attributes.
+
+## Mapping Copepod Species Richness
+
+The `plot()` function was used to visualise the geographical distribution of copepod species richness using the `richness_raw` variable within the spatial dataset.
+
+```{r}
+#| eval: false
+
+# Visualise the spatial distribution of raw species richness
+plot(sdat["richness_raw"])
+```
+
+This initial visualisation provides an exploratory overview of how copepod species richness varies across Australian waters and the Southern Ocean.
+
+Representing ecological observations geographically allows potential spatial patterns to be identified before developing more detailed thematic maps.
+
+## Visualising Multiple Spatial Attributes
+
+The entire simple features object was subsequently plotted to explore the geographical distribution of multiple dataset attributes.
+
+```{r}
+#| eval: false
+
+# Generate individual maps for the dataset attributes
+plot(sdat)
+```
+
+This approach enables the simultaneous examination of several sampling characteristics, including sampling routes, vessel information, geographical regions and copepod species richness.
+
+## Scientific Interpretation
+
+The spatial distribution of sampling observations follows distinct vessel routes rather than a uniformly distributed sampling grid. This reflects the nature of Continuous Plankton Recorder surveys, where observations are collected along vessel transects.
+
+Although these exploratory maps provide useful insights into geographical variation, differences in sampling coverage and overlapping observations may influence the apparent spatial patterns.
+
+The initial visualisations therefore provide a foundation for developing more informative thematic maps that incorporate geographical boundaries, continental shelf features and customised colour scales.
+
+# Thematic Mapping
+
+Thematic mapping was used to visualise geographical variations in copepod species richness across Australian waters and the Southern Ocean. The `tmap` package provides a flexible approach to spatial visualisation by allowing geographical features to be represented using different colours, symbols and spatial layers.
+
+## Creating a Thematic Map
+
+The spatial sampling locations were coloured according to their recorded copepod species richness using the `richness_raw` variable.
+
+```{r}
+#| eval: false
+
+tm_shape(sdat) +
+  tm_dots(col = "richness_raw")
+```
+
+This approach provides an initial visual representation of geographical variation in copepod species richness and allows potential spatial patterns to be identified.
+
+## Customising the Species Richness Colour Ramp
+
+A customised colour palette was applied to improve the visual distinction between different levels of copepod species richness. Colour intervals allow observations with similar richness values to be grouped visually, improving the interpretation and communication of spatial biodiversity patterns.
+
+## Exporting the Thematic Map
+
+The customised thematic map was exported as a PNG image using the `tmap_save()` function.
+
+```{r}
+#| eval: false
+
+tmap_save(tm1,
+          filename = "outputs/workshop4/Richness-map.png",
+          width = 600, height = 600)
+```
+
+![Spatial distribution of copepod species richness across Australian waters and the Southern Ocean.](../outputs/workshop4/Richness-map.png){#fig-thematic-richness width=85%}
+
+## Scientific Interpretation
+
+The thematic map illustrates geographical variation in recorded copepod species richness along marine sampling routes. Differences in colour represent variation in species richness between sampling observations.
+
+The distribution of sampling locations follows vessel routes rather than a uniform sampling grid, resulting in uneven geographical coverage. This limitation should be considered when interpreting spatial biodiversity patterns.
+
+Additional environmental data and statistical analysis would be required to determine whether warmer waters support higher copepod species richness.
+
+# Combining Spatial Layers
+
+Spatial analysis in marine science often requires the integration of multiple geographical datasets to provide environmental and geographical context for biological observations.
+
+In this section, Australian land boundaries, continental shelf polygons and copepod sampling locations were combined using the `sf` and `tmap` packages. Integrating these spatial layers provides a more informative representation of marine biodiversity patterns.
+
+## Loading Spatial Shapefiles
+
+Australian land boundaries and continental shelf polygons were imported using the `st_read()` function from the `sf` package. These datasets provide geographical context for the copepod sampling observations.
+
+```{r}
+#| eval: false
+
+# Import Australian land boundary polygons
+aus <- st_read("data/workshop 4/data-for-course/spatial-data/Aussie/Aussie.shp")
+
+# Import Australian continental shelf polygons
+shelf <- st_read("data/workshop 4/data-for-course/spatial-data/aus_shelf/aus_shelf.shp")
+
+# Inspect the Australian spatial dataset
+aus
+```
+
+Unlike the copepod sampling dataset, which consists of point geometries, these geographical datasets contain multipolygon geometries representing spatial boundaries and geographical areas.
+
+## Mapping Continental Shelf Polygons
+
+The Australian continental shelf was visualised independently before combining it with other spatial datasets.
+
+```{r}
+#| eval: false
+
+# Visualise the Australian continental shelf polygons
+tm_shape(shelf) +
+  tm_polygons()
+```
+
+Mapping the continental shelf provides important geographical context for marine ecological investigations, particularly when examining the distribution of biological observations across continental shelf and offshore environments.
+
+## Combining Multiple Spatial Layers
+
+The continental shelf, Australian land boundaries and copepod sampling locations were combined into a single spatial visualisation using the layered mapping approach provided by `tmap`.
+
+```{r}
+#| eval: false
+
+# Combine continental shelf, Australian boundaries
+# and copepod sampling locations
+tm_shape(shelf, bbox = sdat) +
+  tm_polygons() +
+  tm_shape(aus) +
+  tm_polygons() +
+  tm_shape(sdat) +
+  tm_dots()
+```
+
+The `bbox = sdat` argument defines the geographical extent of the map using the copepod sampling dataset. The polygon layers provide geographical context, while the point layer represents individual marine sampling observations.
+
+## Scientific Relevance
+
+Combining biological observations with geographical boundaries improves the interpretation of marine biodiversity patterns. The integration of continental shelf polygons allows sampling locations to be examined in relation to coastal and offshore environments.
+
+This approach has several applications in marine science:
+
+- Marine biodiversity assessment.
+- Fisheries and ecosystem management.
+- Identification of geographical sampling gaps.
+- Investigation of coastal and offshore ecological patterns.
+- Marine spatial planning and conservation.
+
+However, the combined map provides a descriptive representation of sampling locations rather than a quantitative assessment of the relationship between species richness and continental shelf environments. Further spatial and statistical analyses would be required to investigate these relationships.
+
+# Map Customisation and Export
+
+Following the integration of multiple spatial layers, the map appearance was customised to improve its readability, geographical context and scientific communication.
+
+## Exploring Map Styles
+
+The `tmap_style()` function was used to explore alternative cartographic styles. The beaver style was applied to examine how different visual settings influence the presentation of spatial information.
+
+```{r}
+#| eval: false
+
+# Apply the beaver map style
+tmap_style("beaver")
+
+# Recreate the layered spatial map using the new style
+tm_shape(shelf, bbox = sdat) +
+  tm_polygons() +
+  tm_shape(aus) +
+  tm_polygons() +
+  tm_shape(sdat) +
+  tm_dots()
+```
+
+Exploring alternative map styles demonstrates the importance of visual design when communicating marine ecological information to scientific and non-specialist audiences.
+
+## Creating the Final Spatial Map
+
+A final customised thematic map was developed using a white background, light blue continental shelf polygons, grey Australian land boundaries and a viridis colour palette representing copepod species richness.
+
+```{r}
+#| eval: false
+
+tmap_style("white")
+
+final_map <- tm_shape(shelf, bbox = sdat) +
+  tm_polygons(fill = "lightblue") +
+  tm_shape(aus) +
+  tm_polygons(fill = "grey85") +
+  tm_shape(sdat) +
+  tm_dots(
+    fill = "richness_raw",
+    fill.scale = tm_scale_intervals(values = "viridis"),
+    fill.legend = tm_legend(title = "Species Richness")
+  )
+
+final_map
+```
+
+The final map integrates geographical and biological information while maintaining a clear visual distinction between the different spatial features.
+
+| Spatial component | Visual representation | Purpose |
+|---|---|---|
+| Australian land boundaries | Grey polygons | Geographical reference |
+| Continental shelf | Light blue polygons | Marine geographical context |
+| Sampling locations | Coloured points | Location of copepod observations |
+| Species richness | Viridis colour palette | Representation of richness intervals |
+| Background | White | Improved visual clarity |
+| Legend | Species Richness | Interpretation of colour intervals |
+
+The viridis colour palette was selected to improve perceptual consistency and accessibility, including for readers with common forms of colour vision deficiency.
+
+## Exporting the High-Resolution Map
+
+The final spatial visualisation was exported as a high-resolution PNG image using the `tmap_save()` function.
+
+```{r}
+#| eval: false
+
+tmap_save(
+  final_map,
+  filename = "outputs/workshop4/Final_Copepod_Richness_Map.png",
+  width = 2400,
+  height = 1800,
+  units = "px",
+  dpi = 300
+)
+```
+
+| Export parameter | Specification |
+|---|---|
+| File format | PNG |
+| Image width | 2400 pixels |
+| Image height | 1800 pixels |
+| Resolution | 300 dpi |
+| Output directory | outputs/workshop4/ |
+
+![Final thematic map of copepod species richness across Australian waters and the Southern Ocean, incorporating Australian land boundaries and continental shelf polygons.](../outputs/workshop4/Final_Copepod_Richness_Map.png){#fig-final-copepod-map width=100%}
+
+The high-resolution output is suitable for scientific reports, academic presentations and professional portfolio documentation.
+
+## Evaluation of the Final Map
+
+Compared with the initial thematic map, the final visualisation provides additional geographical context through the integration of Australian land boundaries and continental shelf polygons.
+
+The customised colour palette and clearly labelled legend improve the communication of recorded species richness. The geographical layers also allow readers to examine sampling locations in relation to coastal and offshore environments.
+
+However, overlapping sampling points and uneven geographical coverage may obscure local variation in species richness. The map should therefore be interpreted as an exploratory visualisation rather than a quantitative assessment of marine biodiversity patterns.
+
+# Scientific Interpretation and Limitations
+
+## Spatial Distribution of Copepod Species Richness
+
+The spatial visualisations demonstrate geographical variation in recorded copepod species richness across Australian waters and the Southern Ocean. The dataset contains 5,313 sampling observations distributed along marine survey routes.
+
+The final thematic map reveals variation in species richness between sampling locations, with relatively low richness recorded at many locations and higher richness observed at some sampling points.
+
+The integration of Australian land boundaries and continental shelf polygons provides additional geographical context, allowing the distribution of copepod species richness to be examined in relation to coastal and offshore environments.
+
+These visualisations demonstrate the value of spatial data analysis in identifying potential ecological patterns and generating research questions for further investigation.
+
+## Relationship Between Species Richness and Environmental Conditions
+
+The initial ecological hypothesis considered whether copepod species richness would be higher in warmer marine environments.
+
+Environmental factors such as sea surface temperature, nutrient availability, ocean currents, primary productivity and water depth may influence the distribution and diversity of marine copepods.
+
+Although the thematic maps provide a preliminary visual representation of geographical variation in species richness, temperature data were not directly incorporated into the analysis.
+
+Therefore, the visualisations cannot establish whether temperature influences copepod species richness or confirm the initial ecological hypothesis. Additional environmental datasets and statistical analyses would be required to investigate this relationship.
+
+## Data and Methodological Limitations
+
+Several limitations should be considered when interpreting the spatial visualisations.
+
+| Limitation | Potential influence on interpretation |
+|---|---|
+| Uneven spatial sampling | Some geographical regions are represented more extensively than others. |
+| Vessel-based sampling routes | Observations are concentrated along survey routes rather than uniformly distributed across marine environments. |
+| Overlapping sampling points | Individual observations and local variation may be obscured. |
+| Absence of environmental variables | Relationships between species richness and environmental conditions cannot be directly assessed. |
+| Temporal variation | Differences in sampling dates and seasons may influence recorded species richness. |
+| Spatial autocorrelation | Nearby observations may not be statistically independent. |
+| Descriptive mapping | Visual patterns alone cannot establish statistically significant ecological relationships. |
+
+Recognising these limitations is essential for avoiding misleading ecological conclusions and ensuring responsible interpretation of marine spatial data.
+
+## Future Research Applications
+
+The spatial workflow developed during this workshop provides a foundation for more advanced marine ecological investigations.
+
+Potential extensions of the analysis include:
+
+- Integrating sea surface temperature raster datasets using the `terra` package.
+- Extracting environmental values at individual copepod sampling locations.
+- Investigating relationships between species richness, latitude and sea surface temperature.
+- Comparing species richness between continental shelf and offshore environments.
+- Examining seasonal and temporal variation in copepod diversity.
+- Applying statistical models that account for spatial autocorrelation.
+- Identifying potential marine biodiversity hotspots and geographical sampling gaps.
+
+These extensions could support a more comprehensive understanding of marine biodiversity patterns and contribute to ecosystem monitoring, marine conservation and fisheries management.
+
+## Relevance to Marine Science and Fisheries
+
+Copepods are important components of marine food webs, transferring energy from primary producers to higher trophic levels, including fish larvae and commercially important fish species.
+
+Understanding their spatial distribution and diversity can contribute to investigations of marine ecosystem productivity, environmental change and fisheries ecology.
+
+The spatial techniques developed during this workshop are transferable to other marine science applications, including mapping fish abundance, identifying essential fish habitats, monitoring marine protected areas and investigating the geographical distribution of marine organisms.
+
+Combining biological observations with geographical and environmental datasets provides an important foundation for spatially informed marine resource management.
+
+# Workshop Reflection
+
+## Knowledge and Skills Developed
+
+This workshop expanded my understanding of spatial data analysis and its applications in marine science. Through practical exercises using the modified AusCPR dataset, I developed skills in importing spatial datasets, exploring geographical information, working with coordinate reference systems and converting conventional tabular data into spatial feature objects.
+
+I also developed practical experience using the `sf` and `tmap` packages to create thematic maps, combine geographical layers, customise visualisations and export high-resolution scientific figures.
+
+The workshop demonstrated how biological observations can be integrated with geographical information to improve the communication and interpretation of marine ecological data.
+
+## Challenges and Problem-Solving
+
+One of the challenges encountered during this workshop was understanding coordinate reference systems and their importance when working with multiple spatial datasets.
+
+Working with different spatial data formats also highlighted the importance of maintaining an organised project directory and using appropriate file paths.
+
+Another challenge involved adapting mapping functions to the installed version of the `tmap` package. Exploring package documentation and adjusting the mapping syntax helped me develop greater confidence in troubleshooting spatial visualisation workflows.
+
+These experiences reinforced the importance of checking data structures, understanding package functionality and maintaining reproducible analytical workflows.
+
+## Critical Evaluation
+
+The progression from basic spatial plots to customised thematic maps demonstrated how cartographic decisions influence scientific communication.
+
+Integrating Australian land boundaries and continental shelf polygons improved the geographical context of the final map, while the viridis colour palette and species richness legend improved the interpretation of biological observations.
+
+However, I recognised that visually appealing maps do not necessarily provide sufficient evidence to support ecological hypotheses. Uneven sampling coverage, overlapping observations and the absence of environmental variables limit the conclusions that can be drawn from the current analysis.
+
+This distinction between exploratory visualisation and quantitative scientific analysis is an important learning outcome from the workshop.
+
+## Professional and Career Development
+
+As a Master of Marine Biology student specialising in Fisheries Science, I consider spatial data analysis an important skill for my future professional development.
+
+The techniques developed during this workshop are applicable to fisheries resource assessment, marine biodiversity monitoring, habitat mapping, marine protected area evaluation and ecosystem-based management.
+
+In future projects, I would like to extend these skills by integrating environmental raster datasets, investigating species-environment relationships and applying spatial statistical methods to marine ecological and fisheries datasets.
+
+Overall, this workshop strengthened my technical confidence in R and provided a foundation for more advanced spatial analysis in marine science.
