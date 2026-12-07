@@ -492,24 +492,3 @@ and long-term changes in aquatic resource utilisation.
 
 These techniques can be applied to future fisheries research,
 resource management and evidence-based decision-making.
-
-## References
-
-Food and Agriculture Organization of the United Nations. (2024).
-*The State of World Fisheries and Aquaculture 2024:
-Blue Transformation in action*.
-https://doi.org/10.4060/cd0683en
-
-Food and Agriculture Organization of the United Nations. (n.d.).
-*FishStat: Global fisheries and aquaculture production statistics*.
-https://www.fao.org/fishery/en/statistics
-
-Wickham, H. (2016).
-*ggplot2: Elegant graphics for data analysis*.
-Springer.
-https://doi.org/10.1007/978-3-319-24277-4
-
-Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (2023).
-*R for data science* (2nd ed.).
-O'Reilly Media.
-https://r4ds.hadley.nz/
